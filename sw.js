@@ -16,7 +16,7 @@
 // The browser compares sw.js byte by byte; a changed file triggers
 // install/activate of the new version, which drops the old cache.
 // =====================================================================
-const CACHE = "filament-v18";
+const CACHE = "filament-v19";
 // Other apps (STL Viewer, Print Bridge) live on the same address
 // koffeekooker.github.io and share the cache storage. So we only ever
 // touch caches whose name starts with our own PREFIX.
@@ -64,4 +64,10 @@ self.addEventListener("fetch", e => {
       })
       .catch(() => caches.open(CACHE).then(c => c.match(e.request, { ignoreSearch: true })))
   );
+});
+
+// MESSAGE: the page asks "version" -> we answer with our cache name,
+// so the settings tab can show which version is really running.
+self.addEventListener("message", e => {
+  if (e.data === "version" && e.ports[0]) e.ports[0].postMessage(CACHE);
 });

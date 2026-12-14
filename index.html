@@ -306,6 +306,7 @@
       </div>
       <input type="file" id="importFile" accept="application/json,.json" style="display:none" onchange="importBackup(this.files[0])">
     </div>
+    <p class="hint" id="appVersion" style="text-align:center; margin-top:14px;"></p>
   </div>
 
   <!-- ===================== TAB 4: HELP ===========================
@@ -416,6 +417,7 @@
     "\"{name}\" existiert schon ({hex}). Farbwert überschreiben?": "\"{name}\" already exists ({hex}). Overwrite colour value?",
     // Backup
     "Datensicherung": "Backup",
+    "App-Version": "App version",
     "Ungespeicherte Änderungen": "Unsaved changes",
     "Spule {id} wurde geändert, aber weder gespeichert noch auf den Tag geschrieben.": "Spool {id} was changed but neither saved nor written to the tag.",
     "Weiter bearbeiten": "Keep editing",
@@ -2040,6 +2042,30 @@
   // Register the service worker (sw.js): a small script the browser keeps
   // running in the background. It caches the app files so the app starts
   // offline and can be installed. Not possible when opened as a local file.
+  // Shows which app version is really running on this phone: we ask the
+  // service worker for its cache name (e.g. "filament-v19" -> "v19").
+  // Fallback: look at the cache storage directly.
+  async function showAppVersion() {
+    const el = document.getElementById('appVersion');
+    if (!el || !('serviceWorker' in navigator)) return;
+    let v = null;
+    const ctrl = navigator.serviceWorker.controller;
+    if (ctrl) {
+      v = await new Promise(resolve => {
+        const ch = new MessageChannel();
+        ch.port1.onmessage = e => resolve(e.data);
+        ctrl.postMessage('version', [ch.port2]);
+        setTimeout(() => resolve(null), 1000);
+      });
+    }
+    if (!v && 'caches' in window) {
+      try { v = (await caches.keys()).filter(k => k.startsWith('filament-')).sort().pop() || null; } catch (e) {}
+    }
+    el.textContent = t('App-Version') + ': ' + (v ? v.replace('filament-', '') : '–');
+  }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('controllerchange', showAppVersion);
+  showAppVersion();
+
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
