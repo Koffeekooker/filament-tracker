@@ -16,7 +16,11 @@
 // The browser compares sw.js byte by byte; a changed file triggers
 // install/activate of the new version, which drops the old cache.
 // =====================================================================
-const CACHE = "filament-v17";
+const CACHE = "filament-v18";
+// Other apps (STL Viewer, Print Bridge) live on the same address
+// koffeekooker.github.io and share the cache storage. So we only ever
+// touch caches whose name starts with our own PREFIX.
+const PREFIX = "filament-";
 // Files stored for offline use ("./" = the folder itself, i.e. the start page).
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
@@ -28,12 +32,12 @@ self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
 
-// ACTIVATE: delete all caches with a different name (= older versions),
-// then take control of already open app windows (clients.claim).
+// ACTIVATE: delete OUR older caches (filament-…, other name than CACHE) –
+// never the caches of the other apps – then take control of open windows.
 self.addEventListener("activate", e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k.startsWith(PREFIX) && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -58,6 +62,6 @@ self.addEventListener("fetch", e => {
         }
         return r;
       })
-      .catch(() => caches.match(e.request, { ignoreSearch: true }))
+      .catch(() => caches.open(CACHE).then(c => c.match(e.request, { ignoreSearch: true })))
   );
 });
